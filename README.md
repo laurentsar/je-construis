@@ -21,6 +21,15 @@ terrain sans 4G.
 | 🔌 **Électricité** *(carte de l'onglet Projet)* | Prises étanches, éclairage LED et **borne de recharge** : l'app calcule la **section de câble** qui tient à la fois le courant et la chute de tension sur la distance jusqu'au tableau, la profondeur de tranchée et les protections. |
 | ℹ️ **Infos** | Mes projets enregistrés, sauvegarde vers Home Assistant, limites du calcul. |
 
+## Bar d'extérieur
+
+Projet paramétrique séparé du carport, en trois modèles (**comptoir simple**,
+**comptoir + étagère haute**, **bar pergola**) : longueur, profondeur, hauteur,
+étagères, habillage vertical ou horizontal, repose-pieds. L'app en tire la liste
+de bois par section, la visserie inox, le saturateur, un budget indicatif, le
+débit de coupe (en mélangeant les longueurs 2,4 / 3 / 4 / 5 m pour limiter les
+chutes), trois vues cotées et la marche à suivre.
+
 ## Ce que l'app calcule vraiment
 
 - **Sections conseillées** de pannes et de chevrons selon la portée réelle, avec
@@ -85,6 +94,7 @@ www/
   calc.js        moteur : sections, matériaux, débit, béton, devis
   plans.js       les 4 vues en SVG, cotées, générées depuis les paramètres
   steps.js       la marche à suivre, adaptée aux choix (pied de poteau, couverture)
+  bar.js         bar d'extérieur : 3 modèles, matériaux, débit, plans et étapes
   app.js         interface, persistance, projets enregistrés
   autobackup.js  sauvegarde vers Home Assistant (partagé entre mes apps)
   update-check.js bannière de mise à jour (partagé)

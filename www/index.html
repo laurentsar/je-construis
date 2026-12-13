@@ -34,6 +34,20 @@
   <main>
     <!-- ================= ACCUEIL ================= -->
     <section class="panel active" id="tab-accueil">
+      <div id="infosBarBody" class="card" style="display:none">
+        <h2>À savoir</h2>
+        <p class="hint"><strong>D'où vient ce projet</strong></p>
+        <p class="hint">D'une publicité montrant une planche de bars de jardin (comptoirs, bars de patio, bars pergola) avec leurs listes de matériaux en pouces. Rien n'en est recopié : les trois modèles ici sont génériques, et toutes les cotes, sections et quantités sont recalculées en métrique avec les sections vendues en France.</p>
+
+        <p class="hint" style="margin-top:12px"><strong>Les règles utilisées</strong></p>
+        <p class="hint">Un appui sous le plateau tous les 60 cm au plus (planches de 27 mm), un poteau tous les 1,5 m au plus, 5 mm de jeu entre toutes les lames, habillage arrêté à 2 cm du sol, visserie inox. Le débit essaie les barres de 2,4 / 3 / 4 / 5 m et garde celle qui fait acheter le moins de bois.</p>
+
+        <p class="hint" style="margin-top:12px"><strong>Hauteurs de confort</strong></p>
+        <p class="hint">Un bar se situe entre 100 et 110 cm (tabourets de 75 cm d'assise), un comptoir de cuisine à 90 cm, une table à 75 cm. Le repose-pieds à 30 cm est ce qui rend un tabouret haut confortable plus d'un quart d'heure.</p>
+
+        <p class="hint" style="margin-top:12px">Les prix sont des ordres de grandeur de négoce, pas un devis. Le bar pergola prend le vent : ses poteaux hauts doivent être ancrés au sol.</p>
+      </div>
+
       <div class="card">
         <h2>Mes projets</h2>
         <p class="hint">Choisis un projet à construire, pas à pas.</p>
@@ -99,6 +113,14 @@
             <span class="ph-txt">
               <span class="ph-nom">Veilleuse ESPHome</span>
               <span class="ph-sub">Carte à 5 € + capteur de présence · guide pas à pas</span>
+            </span>
+            <span class="ph-fleche">›</span>
+          </button>
+          <button type="button" class="projet-home" id="homeBar">
+            <span class="ph-ico">🍹</span>
+            <span class="ph-txt">
+              <span class="ph-nom">Bar d'extérieur</span>
+              <span class="ph-sub">Comptoir, étagère haute ou pergola · matériaux, débit, plans</span>
             </span>
             <span class="ph-fleche">›</span>
           </button>
@@ -387,6 +409,56 @@
           <p class="hint">C'est un guide de montage, sans cotes ni formulaire : direction l'onglet <strong>Étapes</strong> pour commencer, ou <strong>Matériaux</strong> pour ce qu'il faut réunir.</p>
         </div>
       </div>
+      <div id="projetBarBody" style="display:none">
+        <div class="card">
+          <h2>🍹 Bar d'extérieur</h2>
+          <p class="hint">Un bar de jardin en bois, en trois modèles : <strong>comptoir simple</strong>, <strong>comptoir avec étagère haute</strong> à bouteilles, ou <strong>bar pergola</strong>. Comme pour le carport, tu donnes les cotes et l'app sort la liste de matériaux, le débit de coupe, les plans cotés et la marche à suivre.</p>
+        </div>
+
+        <div class="card">
+          <h2>Modèle et dimensions</h2>
+          <div class="grid2">
+            <label>Modèle
+              <select id="b_modele"></select>
+            </label>
+            <label>Essence
+              <select id="b_essence"></select>
+            </label>
+            <label>Longueur (m)
+              <input type="number" id="b_longueur" step="0.1" min="1" max="4" />
+            </label>
+            <label>Profondeur (m)
+              <input type="number" id="b_profondeur" step="0.05" min="0.4" max="0.9" />
+            </label>
+            <label>Hauteur du comptoir (m)
+              <input type="number" id="b_hauteur" step="0.01" min="0.8" max="1.2" />
+            </label>
+            <label id="b_hauteurHauteLbl">Hauteur haute (m)
+              <input type="number" id="b_hauteurHaute" step="0.05" min="1.5" max="2.6" />
+            </label>
+            <label>Étagères intérieures
+              <select id="b_niveaux">
+                <option value="0">Aucune</option>
+                <option value="1">1 niveau</option>
+                <option value="2">2 niveaux</option>
+              </select>
+            </label>
+            <label>Habillage
+              <select id="b_facade">
+                <option value="verticale">Lames verticales</option>
+                <option value="horizontale">Lames horizontales</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="b_repose" /> Repose-pieds en façade (pour tabourets hauts)</label>
+          <p class="hint" id="barModeleHint"></p>
+        </div>
+
+        <div class="card">
+          <h2>Résultat</h2>
+          <div id="barResume"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ================= MATÉRIAUX ================= -->
@@ -515,14 +587,17 @@
           <p class="hint" style="margin-top:12px">Budget approximatif hors alimentation 12 V et câblage : ~12 à 15 € pour la carte, le capteur et le MOSFET.</p>
         </div>
       </div>
+
+      <div id="materiauxBarBody" style="display:none"></div>
     </section>
 
     <!-- ================= DÉBIT ================= -->
     <section class="panel" id="tab-debit">
       <div class="card">
         <h2>Débit de coupe</h2>
-        <p class="hint">Comment sortir toutes les pièces des barres du commerce (3, 4, 5 et 6 m), avec 3 mm de trait de scie par coupe. Le calcul range d'abord les pièces les plus longues : c'est ce qui limite les chutes.</p>
+        <p class="hint" id="debitHint">Comment sortir toutes les pièces des barres du commerce (3, 4, 5 et 6 m), avec 3 mm de trait de scie par coupe. Le calcul range d'abord les pièces les plus longues : c'est ce qui limite les chutes.</p>
         <div id="debit"></div>
+        <div id="debitBar" style="display:none"></div>
       </div>
     </section>
 
@@ -532,6 +607,7 @@
         <h2>Plans cotés</h2>
         <p class="hint">Dessinés à partir de tes cotes : change une dimension, les plans suivent.</p>
         <div id="plans"></div>
+        <div id="plansBar" style="display:none"></div>
       </div>
     </section>
 
@@ -718,7 +794,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    window.APP_VERSION = '1.22';
+    window.APP_VERSION = '1.23';
     window.UPDATE_REPO = 'laurentsar/je-construis';
     window.BACKUP_APP = 'je-construis';
     window.BACKUP_ENTITY = 'sensor.je_construis_sauvegarde';
@@ -732,6 +808,7 @@
   <script src="steps_ecran.js"></script>
   <script src="steps_proxmox.js"></script>
   <script src="steps_veilleuse.js"></script>
+  <script src="bar.js"></script>
   <script src="app.js"></script>
   <script src="autobackup.js"></script>
   <script src="update-check.js"></script>
