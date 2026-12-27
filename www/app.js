@@ -20,6 +20,7 @@
   var K_COCHES = 'jc:coches';
   var K_ACTIF = 'jc:actif';
   var K_DALLE = 'jc:dalle';
+  var K_BAR = 'jc:bar';
 
   var DEFAUT = {
     nom: 'Mon carport',
@@ -72,6 +73,12 @@
   // état à part plutôt qu'un fichier steps_dalle.js vide de sens.
   var DEFAUT_DALLE = { longueur: 6, largeur: 4, epaisseur: 0.15, dosage: 350, marge: 2 };
   var D = charger(K_DALLE) || Object.assign({}, DEFAUT_DALLE);
+
+  // Bar d'extérieur : neuvième projet, paramétrique comme le carport (cotes →
+  // matériaux, débit, plans, étapes) mais avec son propre moteur (bar.js) et
+  // son propre état, pour ne pas mêler deux ouvrages dans `P`.
+  var B = Object.assign({}, window.Bar ? Bar.DEFAUT : {}, charger(K_BAR) || {});
+  var RB = null;
 
   // ------------------------------------------------------------------ outils
   function $(id) { return document.getElementById(id); }
@@ -437,6 +444,12 @@
       cle = '__veilleuse__';
       finMsg = ' — veilleuse en service, bravo !';
       enCoursMsg = ' — coche au fur et à mesure du montage.';
+    } else if (projetActif === 'bar') {
+      if (!RB) RB = Bar.calculer(B);
+      etapes = Bar.etapes(RB);
+      cle = '__bar__';
+      finMsg = ' — à la tienne, bravo !';
+      enCoursMsg = ' — coche au fur et à mesure du chantier.';
     } else if (projetActif === 'dalle') {
       // Pas d'étapes à cocher : c'est un calculateur, pas un chantier.
       // L'onglet lui-même est masqué (voir appliquerProjetActif).
@@ -540,6 +553,7 @@
     var x = projetActif === 'proxmox';
     var v = projetActif === 'veilleuse';
     var d = projetActif === 'dalle';
+    var b = projetActif === 'bar';
 
     $('projetCarportBody').style.display = c ? '' : 'none';
     $('projetGemmaBody').style.display = g ? '' : 'none';
@@ -549,6 +563,7 @@
     $('projetProxmoxBody').style.display = x ? '' : 'none';
     $('projetVeilleuseBody').style.display = v ? '' : 'none';
     $('projetDalleBody').style.display = d ? '' : 'none';
+    $('projetBarBody').style.display = b ? '' : 'none';
 
     $('materiauxCarportBody').style.display = c ? '' : 'none';
     $('materiauxGemmaBody').style.display = g ? '' : 'none';
@@ -558,9 +573,15 @@
     $('materiauxProxmoxBody').style.display = x ? '' : 'none';
     $('materiauxVeilleuseBody').style.display = v ? '' : 'none';
     $('materiauxDalleBody').style.display = d ? '' : 'none';
+    $('materiauxBarBody').style.display = b ? '' : 'none';
 
-    $('tabDebit').style.display = c ? '' : 'none';
-    $('tabPlans').style.display = c ? '' : 'none';
+    $('tabDebit').style.display = (c || b) ? '' : 'none';
+    $('tabPlans').style.display = (c || b) ? '' : 'none';
+    $('debit').style.display = b ? 'none' : '';
+    $('debitHint').style.display = b ? 'none' : '';
+    $('plans').style.display = b ? 'none' : '';
+    $('debitBar').style.display = b ? '' : 'none';
+    $('plansBar').style.display = b ? '' : 'none';
     $('tabEtapes').style.display = d ? 'none' : '';
 
     $('etapesTitre').textContent = c ? 'Marche à suivre' : g ? 'Marche à suivre du montage' : f ? 'Marche à suivre du flash' : 'Marche à suivre du montage';
@@ -573,8 +594,10 @@
     $('infosProxmoxBody').style.display = x ? '' : 'none';
     $('infosVeilleuseBody').style.display = v ? '' : 'none';
     $('infosDalleBody').style.display = d ? '' : 'none';
+    $('infosBarBody').style.display = b ? '' : 'none';
 
     if (d) { etatVersFormDalle(); recalculerDalle(); }
+    if (b) { etatVersFormBar(); recalculerBar(); }
     rendreEtapesActif();
   }
 
@@ -650,6 +673,112 @@
     sauver(K_DALLE, D);
   }
 
+  // ------------------------------------------------------- bar d'extérieur
+  var CHAMPS_BAR = ['modele', 'essence', 'longueur', 'profondeur', 'hauteur', 'hauteurHaute', 'niveaux', 'facade'];
+  var NUM_BAR = { longueur: 1, profondeur: 1, hauteur: 1, hauteurHaute: 1, niveaux: 1 };
+
+  function remplirSelectsBar() {
+    [['b_modele', Bar.MODELES], ['b_essence', Bar.ESSENCES]].forEach(function (paire) {
+      var sel = $(paire[0]);
+      Object.keys(paire[1]).forEach(function (k) { sel.appendChild(new Option(paire[1][k].nom, k)); });
+    });
+  }
+
+  function formVersEtatBar() {
+    var ancien = B.modele;
+    CHAMPS_BAR.forEach(function (k) {
+      var v = $('b_' + k).value;
+      B[k] = NUM_BAR[k] ? (parseFloat(v) || 0) : v;
+    });
+    B.repose = $('b_repose').checked;
+    // Changer de modèle propose la hauteur haute qui lui va le mieux.
+    if (B.modele !== ancien) {
+      B.hauteurHaute = B.modele === 'pergola' ? 2.3 : 2.0;
+      $('b_hauteurHaute').value = B.hauteurHaute;
+    }
+  }
+
+  function etatVersFormBar() {
+    CHAMPS_BAR.forEach(function (k) { $('b_' + k).value = B[k]; });
+    $('b_repose').checked = !!B.repose;
+  }
+
+  function rendreBar() {
+    var r = RB;
+    $('b_hauteurHauteLbl').style.display = B.modele === 'comptoir' ? 'none' : '';
+    $('barModeleHint').textContent = Bar.MODELES[r.dims.modele].note;
+
+    function stat(v, t) { return '<div class="stat"><b>' + v + '</b><span>' + t + '</span></div>'; }
+    var html = '<div class="resume-grid">' +
+      stat(Calc.arrondi(r.dims.L, 2) + ' × ' + Calc.arrondi(r.dims.P, 2) + ' m', 'Ossature') +
+      stat(Math.round(r.dims.H * 100) + ' cm', 'Hauteur comptoir') +
+      stat(r.nbPieces, 'Pièces de bois') +
+      stat(r.mlBois + ' m', 'Bois à acheter') +
+      stat('~' + euros(r.budget.total), 'Budget indicatif') +
+      '</div>';
+    r.alertes.forEach(function (a) {
+      html += '<div class="alerte"><span class="ico">⚠️</span><span>' + esc(a) + '</span></div>';
+    });
+    $('barResume').innerHTML = html;
+
+    // Matériaux : bois groupé par section, puis quincaillerie.
+    var m = '<div class="card"><h2>Bois — ' + esc(Bar.ESSENCES[r.entree.essence].nom) + '</h2>';
+    r.alertes.forEach(function (a) {
+      m += '<div class="alerte"><span class="ico">⚠️</span><span>' + esc(a) + '</span></div>';
+    });
+    var parSec = {};
+    r.pieces.forEach(function (p) { (parSec[p.sec] = parSec[p.sec] || []).push(p); });
+    r.debit.forEach(function (d) {
+      m += '<div class="cat-title">' + esc(d.section) + ' — ' + esc(d.role) + '</div>' +
+        '<div style="overflow-x:auto"><table class="tbl"><tbody>';
+      parSec[d.sec].forEach(function (p) {
+        m += '<tr><td>' + esc(p.nom) + '</td><td class="qte">' + p.nb + ' × ' + Calc.arrondi(p.long * 100, 1) + ' cm</td></tr>';
+      });
+      m += '<tr><td class="note">À commander</td><td class="qte">' + d.commande + '</td></tr>';
+      m += '</tbody></table></div>';
+    });
+    m += '</div><div class="card"><h2>Quincaillerie et finition</h2><div style="overflow-x:auto"><table class="tbl"><tbody>';
+    r.quinc.forEach(function (q) {
+      m += '<tr><td><strong>' + esc(q.nom) + '</strong><div class="note">' + esc(q.note) + '</div></td><td class="qte">' + esc(q.qte) + '</td></tr>';
+    });
+    m += '</tbody></table></div></div>' +
+      '<div class="card"><h2>Budget indicatif</h2>' +
+      '<div class="devis-ligne"><span>Bois</span><span>' + euros(r.budget.bois) + '</span></div>' +
+      '<div class="devis-ligne"><span>Quincaillerie et finition</span><span>' + euros(r.budget.quinc) + '</span></div>' +
+      '<div class="devis-total"><span>Total estimé</span><span>' + euros(r.budget.total) + '</span></div>' +
+      '<p class="hint">Prix de négoce indicatifs, hors outillage. Pas un devis.</p></div>';
+    $('materiauxBarBody').innerHTML = m;
+
+    // Débit : même rendu en barres que le carport.
+    var dh = '';
+    r.debit.forEach(function (d) {
+      dh += '<div class="cat-title">' + esc(d.section) + ' — ' + esc(d.role) + '</div>' +
+        '<p class="hint">' + d.nbPieces + ' pièce(s) → <strong>' + d.commande + '</strong>, chute totale ' + d.chute + ' m.</p>';
+      d.detail.forEach(function (bb) {
+        // Largeur proportionnelle à la barre : une 2,4 m se voit plus courte qu'une 4 m.
+        dh += '<div class="barre" style="width:' + (bb.longueur / d.barre * 100) + '%">';
+        bb.coupes.forEach(function (c) {
+          dh += '<div class="piece" style="width:' + (c / bb.longueur * 100) + '%">' + Math.round(c * 100) + '</div>';
+        });
+        if (bb.chute > 0.02) {
+          dh += '<div class="chute" style="width:' + (bb.chute / bb.longueur * 100) + '%">' +
+            (bb.chute >= 0.3 ? Math.round(bb.chute * 100) : '') + '</div>';
+        }
+        dh += '</div>';
+      });
+    });
+    $('debitBar').innerHTML = '<p class="hint">Cotes de coupe en centimètres. Le calcul essaie les barres de 2,4 / 3 / 4 / 5 m et garde la longueur qui fait acheter le moins de bois.</p>' + dh;
+
+    $('plansBar').innerHTML = Bar.plans(r).join('');
+  }
+
+  function recalculerBar() {
+    RB = Bar.calculer(B);
+    rendreBar();
+    rendreEtapesActif();
+    sauver(K_BAR, B);
+  }
+
   function rendreProjets() {
     var liste = charger(K_PROJETS) || [];
     var box = $('projets');
@@ -696,6 +825,18 @@
     });
     rou.appendChild(rouOpen);
     box.appendChild(rou);
+
+    var bar = el('div', 'projet');
+    bar.innerHTML = '<div style="flex:1"><div class="p-nom">🍹 Bar d\'extérieur</div>' +
+      '<div class="p-sub">Comptoir, étagère haute ou pergola · cotes → matériaux</div></div>';
+    var barOpen = el('button', null, '📂');
+    barOpen.title = 'Ouvrir le bar';
+    barOpen.addEventListener('click', function () {
+      choisirProjet('bar');
+      montrerOnglet('projet');
+    });
+    bar.appendChild(barOpen);
+    box.appendChild(bar);
 
     // Idem pour le calculateur de dalle, épinglé en dernier.
     var dal = el('div', 'projet');
@@ -831,11 +972,12 @@
   // ------------------------------------------------------------------ départ
   function init() {
     remplirSelects();
+    remplirSelectsBar();
     etatVersForm();
 
     // Toute modification recalcule : pas de bouton « valider » à oublier.
     document.querySelectorAll('input, select').forEach(function (input) {
-      if (input.closest('#prixForm')) return;
+      if (input.closest('#prixForm') || input.closest('#projetBarBody')) return;
       input.addEventListener('input', function () {
         formVersEtat();
         recalculer();
@@ -903,6 +1045,20 @@
       input.addEventListener('input', function () {
         formVersEtatDalle();
         recalculerDalle();
+      });
+    });
+
+    $('homeBar').addEventListener('click', function () {
+      choisirProjet('bar');
+      montrerOnglet('projet');
+    });
+
+    document.querySelectorAll('#projetBarBody input, #projetBarBody select').forEach(function (input) {
+      ['input', 'change'].forEach(function (ev) {
+        input.addEventListener(ev, function () {
+          formVersEtatBar();
+          recalculerBar();
+        });
       });
     });
 
