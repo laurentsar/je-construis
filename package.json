@@ -1,6 +1,6 @@
 {
   "name": "je-construis",
-  "version": "1.22",
+  "version": "1.23",
   "private": true,
   "description": "Plans de carport bois : tu donnes tes dimensions, l'app calcule les sections, la liste des matériaux, le débit de coupe, les plans cotés et la marche à suivre (PWA + APK, 100 % hors ligne)",
   "scripts": {

@@ -44,6 +44,9 @@ jobs:
       - name: Allow local HTTP (sauvegarde Home Assistant)
         run: python3 ci/patch_manifest.py
 
+      - name: Add in-app update plugin
+        run: python3 ci/patch_updater.py
+
       - name: Sync versionName from www/version.json
         run: python3 ci/set_version.py
 

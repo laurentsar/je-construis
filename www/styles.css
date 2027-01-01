@@ -68,7 +68,7 @@ body {
 .tab {
   flex: none; background: var(--card); color: var(--muted);
   border: 1px solid var(--line); border-radius: 20px;
-  padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+  padding: 0 15px; min-height: 44px; font-size: 14.5px; font-weight: 600; cursor: pointer;
 }
 .tab.active { background: var(--wood); color: #10161d; border-color: var(--wood); }
 
@@ -85,7 +85,7 @@ main { padding: 12px 12px 40px; max-width: 780px; margin: 0 auto; }
 .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--wood); }
 .card.warn { border-color: #6a4a1e; background: #1d1a12; }
 .card.warn h2 { color: var(--warn); }
-.hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
 
 /* ---------- formulaire ---------- */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -230,7 +230,7 @@ button.ghost { background: var(--card2); color: var(--text); border: 1px solid v
 .ph-ico { font-size: 28px; flex: none; }
 .ph-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ph-nom { font-weight: 700; font-size: 15px; }
-.ph-sub { font-size: 12px; color: var(--muted); }
+.ph-sub { font-size: 13.5px; color: var(--muted); }
 .ph-fleche { font-size: 22px; color: var(--muted); flex: none; }
 
 /* ---------- devis ---------- */
@@ -245,6 +245,52 @@ button.ghost { background: var(--card2); color: var(--text); border: 1px solid v
   opacity: 0; pointer-events: none; transition: .22s; z-index: 60; max-width: 90vw;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- navigation et accueil ---------- */
+[hidden] { display: none !important; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--wood); outline-offset: 2px; }
+.app-header { justify-content: flex-start; }
+#btnRetour { min-width: 44px; min-height: 44px; font-size: 26px; line-height: 1; padding: 0; flex: none; }
+.app-header h1 { overflow-wrap: anywhere; line-height: 1.2; }
+.cat-accueil { font-size: 15px; color: var(--wood); margin: 20px 2px 0; }
+.ph-av { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ok); margin-top: 4px; }
+.ph-av .progress { flex: 1; max-width: 160px; height: 6px; }
+.ph-av .progress > div { display: block; }
+#accueilListe { margin-bottom: 20px; }
+.reprendre {
+  display: block; width: 100%; text-align: left; font-family: inherit; cursor: pointer;
+  background: var(--wood); color: #10161d; border: none; border-radius: 14px; padding: 14px 16px;
+}
+.reprendre span { display: block; font-size: 13.5px; }
+.reprendre b { display: block; font-size: 17px; line-height: 1.3; }
+
+/* ---------- étapes : case à cocher au doigt ---------- */
+.etape-case {
+  flex: none; width: 44px; height: 44px; margin: -6px -6px -6px 0; border-radius: 12px;
+  background: var(--card2); border: 2px solid var(--muted); color: #10161d;
+  font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.etape.done .etape-case { background: var(--ok); border-color: var(--ok); }
+
+/* ---------- pièces et prix (imprimante métal) ---------- */
+.groupe summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  min-height: 32px; cursor: pointer; font-weight: 700; list-style: none;
+}
+.groupe summary::-webkit-details-marker { display: none; }
+.groupe summary::before { content: '›'; color: var(--muted); font-size: 20px; }
+.groupe[open] summary::before { transform: rotate(90deg); }
+.groupe summary span { flex: 1; }
+.groupe summary b { color: var(--wood); font-size: 14px; text-align: right; }
+.piece { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.groupe summary + .piece { margin-top: 10px; }
+.piece-txt { flex: 1; min-width: 0; font-size: 14.5px; }
+.piece .note { color: var(--muted); font-size: 13px; }
+.piece .src-r { color: var(--ok); }
+.piece .src-x { color: var(--warn); }
+.piece-prix { flex: none; width: 104px; }
+.piece-prix input { width: 100%; min-height: 44px; text-align: right; }
+.piece-prix input::placeholder { color: var(--muted); opacity: 1; }
 
 /* ---------- impression ---------- */
 @media print {

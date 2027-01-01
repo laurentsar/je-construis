@@ -19,7 +19,12 @@ terrain sans 4G.
 | 🔨 **Étapes** | 12 à 15 étapes du chantier (les options solaire et électricité en ajoutent trois) : démarches, implantation, fouilles, plots, poteaux, pannes, contreventement, chevrons, couverture, finitions, entretien — avec outils, durées, pièges et cases à cocher. |
 | ☀️ **Solaire** *(carte de l'onglet Projet)* | Combien de panneaux tiennent sur la toiture, en quelle disposition, pour quelle puissance crête, quelle production annuelle et quelle économie — inclinaison et orientation réelles comprises. |
 | 🔌 **Électricité** *(carte de l'onglet Projet)* | Prises étanches, éclairage LED et **borne de recharge** : l'app calcule la **section de câble** qui tient à la fois le courant et la chute de tension sur la distance jusqu'au tableau, la profondeur de tranchée et les protections. |
-| ℹ️ **Infos** | Mes projets enregistrés, sauvegarde vers Home Assistant, limites du calcul. |
+| ℹ️ **Infos** | Origine du projet, limites du calcul, licences. |
+
+L'**accueil** classe les projets par thème, montre leur avancement et propose de
+reprendre le dernier. Il porte aussi les carports enregistrés, la sauvegarde vers
+Home Assistant et la mise à jour : l'APK télécharge la dernière release GitHub et
+ouvre l'installeur Android (`ci/patch_updater.py`).
 
 ## Ce que l'app calcule vraiment
 

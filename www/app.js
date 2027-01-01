@@ -395,72 +395,62 @@
     $('plans').innerHTML = Plans.toutes(R).join('');
   }
 
-  // Les quatre projets partagent le même onglet Étapes : seule la source des
-  // étapes change selon le projet actif (calculée depuis R pour le carport,
-  // fixe pour les trois autres), chacune avec ses cases cochées gardées sous
-  // une clé dédiée.
+  // Registre des projets : l'accueil, les onglets et la progression en sont
+  // déduits. Ajouter un projet = une ligne ici + ses trois blocs HTML
+  // (projetXBody, materiauxXBody, infosXBody).
+  // src : module d'étapes ; fin / cours : textes de la barre de progression.
+  var PROJETS = [
+    { id: 'carport', cat: 'Gros œuvre', ico: '🏗️', nom: 'Carport bois', sub: 'Cotes, matériaux, plans et étapes', fin: 'terminé, bravo !', cours: 'du chantier' },
+    { id: 'pavillon', cat: 'Gros œuvre', ico: '🏛️', nom: 'Pavillon bois', sub: 'Modèle prêt à ajuster, dans le Carport' },
+    { id: 'dalle', cat: 'Gros œuvre', ico: '🧱', nom: 'Dalle béton', sub: 'Calcul du volume et des sacs de ciment' },
+    { id: 'metal', cat: 'Atelier', ico: '🔩', nom: 'Imprimante 3D métal', sub: 'Machine open source à poudre et laser', src: 'MetalSteps', fin: 'première pièce imprimée, bravo !', cours: 'du montage' },
+    { id: 'routeur', cat: 'Énergie et domotique', ico: '🔆', nom: 'Routeur solaire', sub: 'Envoie le surplus solaire vers un appareil', src: 'RouteurSteps', fin: 'routeur en service, bravo !', cours: 'du montage' },
+    { id: 'veilleuse', cat: 'Énergie et domotique', ico: '💡', nom: 'Veilleuse ESPHome', sub: 'Carte à 5 € et capteur de présence', src: 'VeilleuseSteps', fin: 'veilleuse en service, bravo !', cours: 'du montage' },
+    { id: 'ecran', cat: 'Énergie et domotique', ico: '🖥️', nom: 'Écran domotique', sub: 'Petit écran à 15 € pour Home Assistant', src: 'EcranSteps', fin: 'tableau de bord en place, bravo !', cours: 'du montage' },
+    { id: 'flash', cat: 'Énergie et domotique', ico: '📡', nom: 'Passerelle Zigbee', sub: 'Micrologiciel libre pour la Lidl Silvercrest', src: 'FlashSteps', fin: 'passerelle flashée, bravo !', cours: 'du flash' },
+    { id: 'proxmox', cat: 'Informatique', ico: '🍓', nom: 'Proxmox sur Raspberry Pi 5', sub: 'Petit serveur et Home Assistant', src: 'ProxmoxSteps', fin: 'Proxmox en service, bravo !', cours: 'de l\'installation' },
+    { id: 'gemma', cat: 'Informatique', ico: '🌍', nom: 'Traducteur Gemma', sub: 'Traducteur vocal hors ligne', src: 'GemmaSteps', fin: 'appareil monté, bravo !', cours: 'du montage' }
+  ];
+
+  function projet(id) {
+    return PROJETS.filter(function (p) { return p.id === id; })[0];
+  }
+
+  // Étapes d'un projet et clé de ses cases cochées. null : rien à cocher.
+  function etapesDe(p) {
+    if (p.id === 'carport') return { liste: Steps.construire(R), cle: P.nom || 'projet' };
+    var m = p.src && window[p.src];
+    return m ? { liste: m.construire(), cle: '__' + p.id + '__' } : null;
+  }
+
+  function avancement(p) {
+    var e = etapesDe(p);
+    if (!e) return null;
+    var fait = coches[e.cle] || {};
+    return { nb: e.liste.filter(function (x) { return fait[x.id]; }).length, total: e.liste.length };
+  }
+
   function rendreEtapesActif() {
-    var etapes, cle, finMsg, enCoursMsg;
-    if (projetActif === 'gemma') {
-      if (!global_GemmaSteps()) return;
-      etapes = window.GemmaSteps.construire();
-      cle = '__gemma__';
-      finMsg = ' — appareil monté, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du montage.';
-    } else if (projetActif === 'flash') {
-      if (!global_FlashSteps()) return;
-      etapes = window.FlashSteps.construire();
-      cle = '__flash__';
-      finMsg = ' — passerelle flashée, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du flash.';
-    } else if (projetActif === 'routeur') {
-      if (!global_RouteurSteps()) return;
-      etapes = window.RouteurSteps.construire();
-      cle = '__routeur__';
-      finMsg = ' — routeur en service, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du montage.';
-    } else if (projetActif === 'ecran') {
-      if (!global_EcranSteps()) return;
-      etapes = window.EcranSteps.construire();
-      cle = '__ecran__';
-      finMsg = ' — tableau de bord en place, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du montage.';
-    } else if (projetActif === 'proxmox') {
-      if (!global_ProxmoxSteps()) return;
-      etapes = window.ProxmoxSteps.construire();
-      cle = '__proxmox__';
-      finMsg = ' — Proxmox en service, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure de l\'installation.';
-    } else if (projetActif === 'veilleuse') {
-      if (!global_VeilleuseSteps()) return;
-      etapes = window.VeilleuseSteps.construire();
-      cle = '__veilleuse__';
-      finMsg = ' — veilleuse en service, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du montage.';
-    } else if (projetActif === 'dalle') {
-      // Pas d'étapes à cocher : c'est un calculateur, pas un chantier.
-      // L'onglet lui-même est masqué (voir appliquerProjetActif).
-      $('etapes').innerHTML = '';
-      return;
-    } else {
-      etapes = Steps.construire(R);
-      cle = P.nom || 'projet';
-      finMsg = ' — terminé, bravo !';
-      enCoursMsg = ' — coche au fur et à mesure du chantier.';
-    }
+    var p = projet(projetActif), src = etapesDe(p);
+    // Calculateur sans chantier : l'onglet est masqué (voir appliquerProjetActif).
+    if (!src) { $('etapes').innerHTML = ''; return; }
+    var etapes = src.liste, cle = src.cle;
 
     var fait = coches[cle] || {};
     var box = $('etapes');
     box.innerHTML = '';
 
+    // La première étape non faite est dépliée : on reprend là où on en était.
+    var courante = etapes.filter(function (e) { return !fait[e.id]; })[0];
+
     etapes.forEach(function (e, i) {
       var done = !!fait[e.id];
-      var card = el('div', 'etape' + (done ? ' done' : ''));
+      var card = el('div', 'etape' + (done ? ' done' : '') + (e === courante ? ' open' : ''));
 
       var head = el('div', 'etape-head');
       head.innerHTML = '<div class="etape-num">' + (done ? '✓' : (i + 1)) + '</div>' +
-        '<div class="etape-titre">' + esc(e.titre) + '<div class="etape-duree">⏱ ' + esc(e.duree) + '</div></div>' +
-        '<div style="font-size:18px">' + (done ? '☑' : '☐') + '</div>';
+        '<div class="etape-titre">' + esc(e.titre) + (e.duree ? '<div class="etape-duree">⏱ ' + esc(e.duree) + '</div>' : '') + '</div>' +
+        '<button type="button" class="etape-case" role="checkbox" aria-checked="' + done + '" aria-label="Étape faite">' + (done ? '✓' : '') + '</button>';
       head.addEventListener('click', function (ev) {
         // Un clic sur la case coche, un clic ailleurs déplie : deux gestes, un
         // seul bandeau, sans bouton minuscule à viser.
@@ -499,31 +489,7 @@
     var nb = etapes.filter(function (e) { return fait[e.id]; }).length;
     $('progressBar').style.width = (nb / etapes.length * 100) + '%';
     $('progressText').textContent = nb + ' étape(s) sur ' + etapes.length +
-      (nb === etapes.length ? finMsg : enCoursMsg);
-  }
-
-  function global_GemmaSteps() {
-    return window.GemmaSteps && typeof window.GemmaSteps.construire === 'function';
-  }
-
-  function global_FlashSteps() {
-    return window.FlashSteps && typeof window.FlashSteps.construire === 'function';
-  }
-
-  function global_RouteurSteps() {
-    return window.RouteurSteps && typeof window.RouteurSteps.construire === 'function';
-  }
-
-  function global_EcranSteps() {
-    return window.EcranSteps && typeof window.EcranSteps.construire === 'function';
-  }
-
-  function global_ProxmoxSteps() {
-    return window.ProxmoxSteps && typeof window.ProxmoxSteps.construire === 'function';
-  }
-
-  function global_VeilleuseSteps() {
-    return window.VeilleuseSteps && typeof window.VeilleuseSteps.construire === 'function';
+      (nb === etapes.length ? ' — ' + p.fin : ' — coche au fur et à mesure ' + p.cours + '.');
   }
 
   // Bascule les onglets partagés sur le contenu du projet actif : Projet/
@@ -533,49 +499,135 @@
   // sont carrément masqués de la barre plutôt que d'afficher du vide.
   function appliquerProjetActif() {
     var c = projetActif === 'carport';
-    var g = projetActif === 'gemma';
-    var f = projetActif === 'flash';
-    var r = projetActif === 'routeur';
-    var e = projetActif === 'ecran';
-    var x = projetActif === 'proxmox';
-    var v = projetActif === 'veilleuse';
     var d = projetActif === 'dalle';
 
-    $('projetCarportBody').style.display = c ? '' : 'none';
-    $('projetGemmaBody').style.display = g ? '' : 'none';
-    $('projetFlashBody').style.display = f ? '' : 'none';
-    $('projetRouteurBody').style.display = r ? '' : 'none';
-    $('projetEcranBody').style.display = e ? '' : 'none';
-    $('projetProxmoxBody').style.display = x ? '' : 'none';
-    $('projetVeilleuseBody').style.display = v ? '' : 'none';
-    $('projetDalleBody').style.display = d ? '' : 'none';
-
-    $('materiauxCarportBody').style.display = c ? '' : 'none';
-    $('materiauxGemmaBody').style.display = g ? '' : 'none';
-    $('materiauxFlashBody').style.display = f ? '' : 'none';
-    $('materiauxRouteurBody').style.display = r ? '' : 'none';
-    $('materiauxEcranBody').style.display = e ? '' : 'none';
-    $('materiauxProxmoxBody').style.display = x ? '' : 'none';
-    $('materiauxVeilleuseBody').style.display = v ? '' : 'none';
-    $('materiauxDalleBody').style.display = d ? '' : 'none';
+    PROJETS.forEach(function (p) {
+      var X = p.id.charAt(0).toUpperCase() + p.id.slice(1);
+      ['projet', 'materiaux', 'infos'].forEach(function (onglet) {
+        var bloc = $(onglet + X + 'Body');
+        if (bloc) bloc.style.display = p.id === projetActif ? '' : 'none';
+      });
+    });
 
     $('tabDebit').style.display = c ? '' : 'none';
     $('tabPlans').style.display = c ? '' : 'none';
     $('tabEtapes').style.display = d ? 'none' : '';
+    $('etapesTitre').textContent = 'Marche à suivre ' + (projet(projetActif).cours || '');
 
-    $('etapesTitre').textContent = c ? 'Marche à suivre' : g ? 'Marche à suivre du montage' : f ? 'Marche à suivre du flash' : 'Marche à suivre du montage';
-
-    $('infosCarportBody').style.display = c ? '' : 'none';
-    $('infosGemmaBody').style.display = g ? '' : 'none';
-    $('infosFlashBody').style.display = f ? '' : 'none';
-    $('infosRouteurBody').style.display = r ? '' : 'none';
-    $('infosEcranBody').style.display = e ? '' : 'none';
-    $('infosProxmoxBody').style.display = x ? '' : 'none';
-    $('infosVeilleuseBody').style.display = v ? '' : 'none';
-    $('infosDalleBody').style.display = d ? '' : 'none';
-
+    if (projetActif === 'metal') rendreMetal();
     if (d) { etatVersFormDalle(); recalculerDalle(); }
     rendreEtapesActif();
+  }
+
+  // ------------------------------------------------- budget imprimante métal
+  function rendreMetal() {
+    var M = window.MetalSteps, perso = M.charger(), box = $('materiauxMetalBody');
+    perso.prix = perso.prix || {};
+
+    var html = '<div class="card"><h2>Budget</h2><div id="metalTotaux"></div>' +
+      '<label class="check" style="margin-top:12px"><input type="checkbox" id="metalFibre"' + (perso.fibre ? ' checked' : '') +
+      '> Ajouter l\'option laser fibre 200 W</label>' +
+      '<p class="hint">Saisis tes devis : ton prix remplace celui affiché. Vide le champ pour revenir au prix d\'origine.</p></div>';
+    M.GROUPES.forEach(function (g) {
+      html += '<details class="card groupe" id="mg_' + g.id + '"><summary><span>' + esc(g.nom) + '</span><b></b></summary>';
+      g.lignes.forEach(function (l) {
+        var note = l[4] === null ? 'À chiffrer' : l[5] === 'r' ? 'Relevé : ' + l[6] : 'Ordre de grandeur';
+        html += '<div class="piece"><div class="piece-txt"><strong>' + esc(l[1]) + '</strong>' +
+          (l[2] ? '<div class="note">' + esc(l[2]) + '</div>' : '') +
+          '<div class="note src-' + (l[5] || 'x') + '">' + esc(note) + '</div></div>' +
+          '<label class="piece-prix"><span>' + l[3] + ' × €</span><input type="number" inputmode="decimal" min="0" step="0.01" data-piece="' + l[0] +
+          '" aria-label="Prix unitaire : ' + esc(l[1]) + '" placeholder="' + (l[4] === null ? '?' : l[4]) + '" value="' +
+          (typeof perso.prix[l[0]] === 'number' ? perso.prix[l[0]] : '') + '"></label></div>';
+      });
+      html += '</details>';
+    });
+    box.innerHTML = html;
+
+    function totaux() {
+      var t = M.calculer(perso);
+      $('metalTotaux').innerHTML =
+        '<div class="devis-ligne"><span>Prix relevés</span><span>' + euros(t.releve) + '</span></div>' +
+        '<div class="devis-ligne"><span>Ordres de grandeur</span><span>' + euros(t.estime) + '</span></div>' +
+        (t.perso ? '<div class="devis-ligne"><span>Tes prix</span><span>' + euros(t.perso) + '</span></div>' : '') +
+        '<div class="devis-total"><span>Total chiffré</span><span>' + euros(t.total) + '</span></div>' +
+        (t.aChiffrer ? '<div class="encart attention">⚠️ ' + (t.aChiffrer > 1 ? t.aChiffrer + ' postes à chiffrer ne sont pas comptés' : '1 poste à chiffrer n\'est pas compté') + ' : le vrai coût sera plus élevé.</div>' : '');
+      $('metalBudget').textContent = euros(t.total);
+      M.GROUPES.forEach(function (g) {
+        var r = t.groupes[g.id];
+        $('mg_' + g.id).querySelector('summary b').textContent = euros(r.total) + (r.vides ? ' + ' + r.vides + ' à chiffrer' : '');
+      });
+    }
+    box.oninput = function (ev) {
+      var id = ev.target.dataset.piece;
+      if (id) {
+        var v = parseFloat(ev.target.value);
+        if (v >= 0) perso.prix[id] = v; else delete perso.prix[id];
+      } else if (ev.target.id === 'metalFibre') {
+        perso.fibre = ev.target.checked;
+      }
+      M.sauver(perso);
+      totaux();
+    };
+    totaux();
+  }
+
+  // --------------------------------------------------------------- accueil
+  function carteProjet(p) {
+    var av = p.id === 'pavillon' ? null : avancement(p);
+    var b = el('button', 'projet-home');
+    b.type = 'button';
+    b.innerHTML = '<span class="ph-ico">' + p.ico + '</span><span class="ph-txt"><span class="ph-nom">' + esc(p.nom) + '</span>' +
+      '<span class="ph-sub">' + esc(p.sub) + '</span>' +
+      (av && av.nb ? '<span class="ph-av"><span class="progress"><div style="width:' + (av.nb / av.total * 100) + '%"></div></span>' + av.nb + ' / ' + av.total + '</span>' : '') +
+      '</span><span class="ph-fleche">›</span>';
+    b.addEventListener('click', function () {
+      if (p.id === 'pavillon') { ouvrirPavillon(); return; }
+      ouvrirProjet(p.id);
+    });
+    return b;
+  }
+
+  function rendreAccueil() {
+    var box = $('accueilListe'), rep = $('reprendre'), cats = [];
+    box.innerHTML = '';
+    rep.innerHTML = '';
+
+    // « Reprendre » : le dernier projet ouvert, seulement s'il est commencé.
+    var p = projet(projetActif), av = avancement(p);
+    if (av && av.nb && av.nb < av.total) {
+      var e = etapesDe(p), fait = coches[e.cle] || {};
+      var suite = e.liste.filter(function (x) { return !fait[x.id]; })[0];
+      var b = el('button', 'reprendre');
+      b.type = 'button';
+      b.innerHTML = '<span>Reprendre : ' + esc(p.nom) + '</span><b>' + esc(suite.titre) + '</b>';
+      b.addEventListener('click', function () { ouvrirProjet(p.id, 'etapes'); });
+      rep.appendChild(b);
+    }
+
+    PROJETS.forEach(function (x) { if (cats.indexOf(x.cat) < 0) cats.push(x.cat); });
+    cats.forEach(function (c) {
+      box.appendChild(el('h2', 'cat-accueil', c));
+      var l = el('div', 'projets-home');
+      PROJETS.forEach(function (x) { if (x.cat === c) l.appendChild(carteProjet(x)); });
+      box.appendChild(l);
+    });
+  }
+
+  // Un projet ouvert ajoute une entrée d'historique : le bouton retour du
+  // téléphone ramène à l'accueil au lieu de quitter l'app.
+  function ouvrirProjet(id, onglet) {
+    choisirProjet(id);
+    if (!history.state || !history.state.projet) history.pushState({ projet: id }, '');
+    montrerOnglet(onglet || 'projet');
+  }
+
+  function ouvrirPavillon() {
+    if (!confirm('Charger le modèle Pavillon ? Il remplace les cotes du carport en cours (les carports enregistrés sont gardés).')) return;
+    P = Object.assign({}, DEFAUT, PRESET_PAVILLON, { prix: P.prix });
+    etatVersForm();
+    ouvrirProjet('carport');
+    recalculer();
+    toast('Pavillon bois chargé — ajuste les cotes à ton terrain.');
   }
 
   function choisirProjet(nom) {
@@ -655,103 +707,7 @@
     var box = $('projets');
     box.innerHTML = '';
 
-    // Projet permanent : le Traducteur Gemma. Ce n'est pas un carport (il n'a
-    // pas de cotes), on l'épingle donc en tête de la liste et son ouverture
-    // mène au guide de montage, pas au formulaire dimensions.
-    var gem = el('div', 'projet');
-    gem.innerHTML = '<div style="flex:1"><div class="p-nom">🌍 Traducteur Gemma</div>' +
-      '<div class="p-sub">Traducteur vocal hors ligne · guide de montage</div></div>';
-    var gemOpen = el('button', null, '📂');
-    gemOpen.title = 'Ouvrir le guide de montage';
-    gemOpen.addEventListener('click', function () {
-      choisirProjet('gemma');
-      montrerOnglet('projet');
-    });
-    gem.appendChild(gemOpen);
-    box.appendChild(gem);
-
-    // Idem pour la passerelle Zigbee : ce n'est pas un carport non plus, on
-    // l'épingle juste après le Traducteur Gemma.
-    var fla = el('div', 'projet');
-    fla.innerHTML = '<div style="flex:1"><div class="p-nom">📡 Passerelle Zigbee</div>' +
-      '<div class="p-sub">Flash firmware open source · guide pas à pas</div></div>';
-    var flaOpen = el('button', null, '📂');
-    flaOpen.title = 'Ouvrir le guide de flash';
-    flaOpen.addEventListener('click', function () {
-      choisirProjet('flash');
-      montrerOnglet('projet');
-    });
-    fla.appendChild(flaOpen);
-    box.appendChild(fla);
-
-    // Idem pour le routeur solaire, épinglé après la passerelle Zigbee.
-    var rou = el('div', 'projet');
-    rou.innerHTML = '<div style="flex:1"><div class="p-nom">🔆 Routeur solaire</div>' +
-      '<div class="p-sub">Route le surplus PV vers une charge · guide pas à pas</div></div>';
-    var rouOpen = el('button', null, '📂');
-    rouOpen.title = 'Ouvrir le guide de montage';
-    rouOpen.addEventListener('click', function () {
-      choisirProjet('routeur');
-      montrerOnglet('projet');
-    });
-    rou.appendChild(rouOpen);
-    box.appendChild(rou);
-
-    // Idem pour le calculateur de dalle, épinglé en dernier.
-    var dal = el('div', 'projet');
-    dal.innerHTML = '<div style="flex:1"><div class="p-nom">🧱 Dalle béton</div>' +
-      '<div class="p-sub">Calcule le ciment nécessaire · volume → sacs</div></div>';
-    var dalOpen = el('button', null, '📂');
-    dalOpen.title = 'Ouvrir le calculateur';
-    dalOpen.addEventListener('click', function () {
-      choisirProjet('dalle');
-      montrerOnglet('projet');
-    });
-    dal.appendChild(dalOpen);
-    box.appendChild(dal);
-
-    // Idem pour l'écran domotique, épinglé en dernier.
-    var ecr = el('div', 'projet');
-    ecr.innerHTML = '<div style="flex:1"><div class="p-nom">🖥️ Écran domotique</div>' +
-      '<div class="p-sub">Écran AliExpress 15 € → dashboard Home Assistant</div></div>';
-    var ecrOpen = el('button', null, '📂');
-    ecrOpen.title = 'Ouvrir le guide de montage';
-    ecrOpen.addEventListener('click', function () {
-      choisirProjet('ecran');
-      montrerOnglet('projet');
-    });
-    ecr.appendChild(ecrOpen);
-    box.appendChild(ecr);
-
-    var pmx = el('div', 'projet');
-    pmx.innerHTML = '<div style="flex:1"><div class="p-nom">🍓 Proxmox sur Raspberry Pi 5</div>' +
-      '<div class="p-sub">Pimox → serveur de VM + Home Assistant</div></div>';
-    var pmxOpen = el('button', null, '📂');
-    pmxOpen.title = 'Ouvrir le guide d\'installation';
-    pmxOpen.addEventListener('click', function () {
-      choisirProjet('proxmox');
-      montrerOnglet('projet');
-    });
-    pmx.appendChild(pmxOpen);
-    box.appendChild(pmx);
-    // Idem pour la veilleuse anti-trébuchement, épinglée en dernier.
-    var veil = el('div', 'projet');
-    veil.innerHTML = '<div style="flex:1"><div class="p-nom">💡 Veilleuse ESPHome</div>' +
-      '<div class="p-sub">Carte à 5 € + capteur de présence · guide pas à pas</div></div>';
-    var veilOpen = el('button', null, '📂');
-    veilOpen.title = 'Ouvrir le guide de montage';
-    veilOpen.addEventListener('click', function () {
-      choisirProjet('veilleuse');
-      montrerOnglet('projet');
-    });
-    veil.appendChild(veilOpen);
-    box.appendChild(veil);
-
-    if (!liste.length) {
-      box.appendChild(el('p', 'hint',
-        'Aucun carport enregistré pour l\'instant. Le carport en cours est gardé automatiquement.'));
-      return;
-    }
+    $('carteCarports').hidden = !liste.length;
     liste.forEach(function (pr, i) {
       var d = el('div', 'projet');
       d.innerHTML = '<div style="flex:1"><div class="p-nom">' + esc(pr.nom) + '</div>' +
@@ -762,14 +718,14 @@
       open.addEventListener('click', function () {
         P = Object.assign({}, DEFAUT, pr);
         etatVersForm();
-        choisirProjet('carport');
+        ouvrirProjet('carport');
         recalculer();
-        montrerOnglet('projet');
         toast('Projet « ' + pr.nom + ' » chargé.');
       });
       var del = el('button', null, '🗑');
       del.title = 'Supprimer';
       del.addEventListener('click', function () {
+        if (!confirm('Supprimer « ' + pr.nom + ' » ?')) return;
         liste.splice(i, 1);
         sauver(K_PROJETS, liste);
         rendreProjets();
@@ -802,12 +758,21 @@
   }
 
   function montrerOnglet(nom) {
+    var accueil = nom === 'accueil', p = projet(projetActif);
     document.querySelectorAll('.tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.tab === nom);
+      if (t.dataset.tab === nom && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
-    document.querySelectorAll('.panel').forEach(function (p) {
-      p.classList.toggle('active', p.id === 'tab-' + nom);
+    document.querySelectorAll('.panel').forEach(function (s) {
+      s.classList.toggle('active', s.id === 'tab-' + nom);
     });
+    // Sur l'accueil, aucun projet n'est ouvert : les onglets n'ont pas de sens.
+    $('tabs').hidden = accueil;
+    $('btnRetour').hidden = accueil;
+    $('verChip').hidden = !accueil;
+    $('titreApp').textContent = accueil ? 'Je Construis' : p.nom;
+    $('sousTitre').textContent = accueil ? 'Mes projets à construire, pas à pas' : p.sub;
+    if (accueil) { rendreAccueil(); rendreProjets(); }
     window.scrollTo(0, 0);
   }
 
@@ -835,7 +800,7 @@
 
     // Toute modification recalcule : pas de bouton « valider » à oublier.
     document.querySelectorAll('input, select').forEach(function (input) {
-      if (input.closest('#prixForm')) return;
+      if (input.closest('#prixForm, #materiauxMetalBody, #backupPanel')) return;
       input.addEventListener('input', function () {
         formVersEtat();
         recalculer();
@@ -869,35 +834,11 @@
       toast('Nouveau projet.');
     });
 
-    $('btnProjets').addEventListener('click', function () {
-      montrerOnglet('infos');
-      rendreProjets();
+    // Retour : par l'historique s'il y a une entrée, sinon directement.
+    $('btnRetour').addEventListener('click', function () {
+      if (history.state && history.state.projet) history.back(); else montrerOnglet('accueil');
     });
-
-    $('homeCarport').addEventListener('click', function () {
-      choisirProjet('carport');
-      montrerOnglet('projet');
-    });
-
-    $('homeGemma').addEventListener('click', function () {
-      choisirProjet('gemma');
-      montrerOnglet('projet');
-    });
-
-    $('homeFlash').addEventListener('click', function () {
-      choisirProjet('flash');
-      montrerOnglet('projet');
-    });
-
-    $('homeRouteur').addEventListener('click', function () {
-      choisirProjet('routeur');
-      montrerOnglet('projet');
-    });
-
-    $('homeDalle').addEventListener('click', function () {
-      choisirProjet('dalle');
-      montrerOnglet('projet');
-    });
+    window.addEventListener('popstate', function () { montrerOnglet('accueil'); });
 
     document.querySelectorAll('#projetDalleBody input').forEach(function (input) {
       input.addEventListener('input', function () {
@@ -906,29 +847,6 @@
       });
     });
 
-    $('homeEcran').addEventListener('click', function () {
-      choisirProjet('ecran');
-      montrerOnglet('projet');
-    });
-
-    $('homeProxmox').addEventListener('click', function () {
-      choisirProjet('proxmox');
-      montrerOnglet('projet');
-    });
-
-    $('homeVeilleuse').addEventListener('click', function () {
-      choisirProjet('veilleuse');
-      montrerOnglet('projet');
-    });
-
-    $('homePavillon').addEventListener('click', function () {
-      P = Object.assign({}, DEFAUT, PRESET_PAVILLON, { prix: P.prix });
-      etatVersForm();
-      choisirProjet('carport');
-      recalculer();
-      montrerOnglet('projet');
-      toast('Pavillon bois chargé — ajuste les cotes à ton terrain.');
-    });
 
     $('btnCopyMat').addEventListener('click', function () {
       var txt = texteMateriaux();
@@ -942,12 +860,24 @@
 
     $('btnPrint').addEventListener('click', function () { window.print(); });
 
+    $('btnMaj').addEventListener('click', function () {
+      var btn = this, st = $('majStatut');
+      btn.disabled = true;
+      st.textContent = 'Vérification…';
+      window.checkAppUpdate().then(function (r) {
+        btn.disabled = false;
+        st.textContent = !r ? 'Vérification impossible. Vérifie ta connexion, puis réessaie.'
+          : r.newer ? 'La version ' + r.latest + ' est disponible.'
+          : 'Tu as la dernière version.';
+      });
+    });
+
     $('verChip').textContent = 'v' + (window.APP_VERSION || '');
     $('verText').textContent = window.APP_VERSION || '';
 
     recalculer();
     appliquerProjetActif();
-    rendreProjets();
+    montrerOnglet('accueil');
 
     if (window.AutoBackup && AutoBackup.mount) {
       try { AutoBackup.mount($('backupPanel')); } catch (e) {}

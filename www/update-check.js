@@ -8,6 +8,10 @@
  *   window.UPDATE_REPO = 'laurentsar/<repo>';   // obligatoire
  *   window.APP_VERSION = '1.2';                  // obligatoire (version installée)
  *
+ * Dans l'APK, le plugin natif UpdatePlugin (ci/patch_updater.py) télécharge et
+ * ouvre l'installeur ; ailleurs, simple lien de téléchargement.
+ * window.checkAppUpdate() : vérification manuelle (bouton « À propos »).
+ *
  * Autonome : aucune dépendance, styles injectés. Anti-spam : 1 requête / 6 h,
  * mémorise la version ignorée. Échec réseau silencieux.
  */
@@ -49,27 +53,55 @@
       .slice(0, 6);
   }
 
-  var last = parseInt(ls(true, KEY_POLL), 10) || 0;
-  if (Date.now() - last < POLL_INTERVAL) return;
-
-  // Cache-buster (_) : évite qu'un service worker "cache-first" serve une
-  // réponse d'API périmée. GitHub ignore les paramètres inconnus.
-  fetch('https://api.github.com/repos/' + REPO + '/releases/latest?_=' + Date.now(), {
-    headers: { Accept: 'application/vnd.github+json' }
-  })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (rel) {
-      if (!rel || !rel.tag_name) return;
-      ls(false, KEY_POLL, Date.now());
-      var latest = String(rel.tag_name).replace(/^v/, '');
-      if (cmp(latest, CURRENT) <= 0) return;          // déjà à jour
-      if (ls(true, KEY_DISMISS) === latest) return;    // version déjà ignorée
-      var apk = (rel.assets || []).filter(function (a) {
-        return /\.apk$/i.test(a.name);
-      })[0];
-      showCard(latest, apk ? apk.browser_download_url : rel.html_url, extraireNotes(rel.body));
+  // force : vérification manuelle, ignore l'anti-spam et le « Plus tard ».
+  // Résout { latest, newer }, ou null si GitHub n'a pas répondu.
+  function check(force) {
+    // Cache-buster (_) : évite qu'un service worker "cache-first" serve une
+    // réponse d'API périmée. GitHub ignore les paramètres inconnus.
+    return fetch('https://api.github.com/repos/' + REPO + '/releases/latest?_=' + Date.now(), {
+      headers: { Accept: 'application/vnd.github+json' }
     })
-    .catch(function () { /* hors-ligne : silencieux */ });
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.tag_name) return null;
+        ls(false, KEY_POLL, Date.now());
+        var latest = String(rel.tag_name).replace(/^v/, '');
+        var newer = cmp(latest, CURRENT) > 0;
+        if (newer && (force || ls(true, KEY_DISMISS) !== latest)) {
+          var apk = (rel.assets || []).filter(function (a) {
+            return /\.apk$/i.test(a.name);
+          })[0];
+          showCard(latest, apk ? apk.browser_download_url : rel.html_url, extraireNotes(rel.body));
+        }
+        return { latest: latest, newer: newer };
+      })
+      .catch(function () { return null; /* hors-ligne : silencieux */ });
+  }
+  window.checkAppUpdate = function () { return check(true); };
+
+  // Télécharge l'APK puis ouvre l'installeur Android (plugin natif).
+  window.installApkUpdate = function (url, btn, onFail) {
+    btn.textContent = '⏳ Téléchargement…';
+    window.Capacitor.Plugins.UpdatePlugin.downloadAndInstall({ url: url }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '📲 Installer à nouveau';
+    }).catch(function (e) {
+      onFail();
+      var msg = (e && e.message) || String(e);
+      alert(/permission|unknown|source/i.test(msg)
+        ? 'Autorise l\'installation d\'applications depuis Je Construis dans les paramètres Android, puis réessaie.'
+        : 'Mise à jour impossible : ' + msg);
+    });
+  };
+
+  // Au lancement et au retour dans l'app, au plus une fois toutes les 6 h.
+  function checkAuto() {
+    if (document.hidden) return;
+    var last = parseInt(ls(true, KEY_POLL), 10) || 0;
+    if (Date.now() - last >= POLL_INTERVAL) check(false);
+  }
+  document.addEventListener('visibilitychange', checkAuto);
+  checkAuto();
 
   function showCard(version, url, notes) {
     if (document.getElementById('update-card')) return;
@@ -136,7 +168,7 @@
       act = document.createElement('a');
       act.className = 'uc-install';
       act.href = url; act.target = '_blank'; act.rel = 'noopener';
-      act.textContent = '⬇ Installer v' + version;
+      act.textContent = '⬇ Télécharger v' + version;
     }
 
     var later = document.createElement('button');
